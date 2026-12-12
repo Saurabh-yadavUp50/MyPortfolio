@@ -18,6 +18,12 @@ const resumeSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    resourceType: {
+      type: String,
+      enum: ['raw', 'image'],
+      default: 'raw',
+      trim: true,
+    },
     uploadedAt: {
       type: Date,
       default: Date.now,

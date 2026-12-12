@@ -1,13 +1,74 @@
 import path from 'node:path';
 import Resume from '../models/Resume.js';
-import { deleteMediaFile, uploadMediaFile } from '../services/storageService.js';
+import {
+  deleteMediaFile,
+  inferResourceTypeFromUrl,
+  readResumePdfBuffer,
+  uploadMediaFile,
+} from '../services/storageService.js';
+
+const DOWNLOAD_FILENAME = 'Saurabh_Resume.pdf';
+
+function getAllowedFrameAncestors() {
+  return (process.env.CLIENT_URL || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+}
+
+async function sendResumePdf(res, { inline }) {
+  const resume = await Resume.findOne().sort({ uploadedAt: -1 }).lean();
+  if (!resume) {
+    return res.status(404).json({
+      success: false,
+      message: 'No resume uploaded.',
+    });
+  }
+
+  const pdf = await readResumePdfBuffer(resume);
+  if (!pdf.ok) {
+    return res.status(pdf.status).json({
+      success: false,
+      message: pdf.message,
+    });
+  }
+
+  if (inline) {
+    res.removeHeader('X-Frame-Options');
+    const ancestors = ["'self'", ...getAllowedFrameAncestors()];
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'self'; frame-ancestors ${ancestors.join(' ')}`
+    );
+  }
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Length', String(pdf.buffer.length));
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader(
+    'Content-Disposition',
+    `${inline ? 'inline' : 'attachment'}; filename="${DOWNLOAD_FILENAME}"`
+  );
+
+  return res.status(200).send(pdf.buffer);
+}
 
 export async function getActiveResume(_req, res) {
   const resume = await Resume.findOne().sort({ uploadedAt: -1 }).lean();
+  res.setHeader('Cache-Control', 'no-store');
   return res.json({
     success: true,
     data: resume || null,
   });
+}
+
+export async function downloadResume(_req, res) {
+  return sendResumePdf(res, { inline: false });
+}
+
+export async function previewResume(_req, res) {
+  return sendResumePdf(res, { inline: true });
 }
 
 export async function uploadResume(req, res) {
@@ -18,7 +79,9 @@ export async function uploadResume(req, res) {
     });
   }
 
-  const originalName = path.basename(req.file.originalname || 'Saurabh_Resume.pdf');
+  const originalName = path.basename(
+    String(req.file.originalname || DOWNLOAD_FILENAME).replace(/\\/g, '/')
+  );
   const uploaded = await uploadMediaFile(req.file, {
     folder: 'saurabh-portfolio/resumes',
     resourceType: 'raw',
@@ -35,6 +98,7 @@ export async function uploadResume(req, res) {
         filename: originalName,
         cloudinaryUrl: uploaded.url,
         publicId: uploaded.publicId,
+        resourceType: uploaded.resourceType,
         uploadedAt: new Date(),
       },
       { new: true }
@@ -50,6 +114,7 @@ export async function uploadResume(req, res) {
       filename: originalName,
       cloudinaryUrl: uploaded.url,
       publicId: uploaded.publicId,
+      resourceType: uploaded.resourceType,
       uploadedAt: new Date(),
     });
   }
@@ -57,7 +122,9 @@ export async function uploadResume(req, res) {
   // Delete old assets ONLY after new upload and DB save succeeded
   for (const old of existingResumes) {
     if (old.publicId && old.publicId !== uploaded.publicId) {
-      await deleteMediaFile(old.publicId, 'raw');
+      const oldResourceType =
+        old.resourceType || inferResourceTypeFromUrl(old.cloudinaryUrl);
+      await deleteMediaFile(old.publicId, oldResourceType);
     }
   }
 
@@ -79,7 +146,8 @@ export async function deleteResume(_req, res) {
   await Resume.deleteMany({});
   for (const r of resumes) {
     if (r.publicId) {
-      await deleteMediaFile(r.publicId, 'raw');
+      const resourceType = r.resourceType || inferResourceTypeFromUrl(r.cloudinaryUrl);
+      await deleteMediaFile(r.publicId, resourceType);
     }
   }
 

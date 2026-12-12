@@ -1,6 +1,6 @@
 import { Download, ExternalLink, FileText, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
-import { getAssetUrl, resumeAPI } from '../../services/api';
+import { getResumeDownloadUrl, getResumePreviewUrl, resumeAPI } from '../../services/api';
 import Button from '../common/Button';
 import StatusBanner from './StatusBanner';
 
@@ -10,7 +10,8 @@ export default function ResumeManager({ resume, onSaved }) {
   const [deleting, setDeleting] = useState(false);
   const [status, setStatus] = useState(null);
 
-  const activeUrl = getAssetUrl(resume?.cloudinaryUrl);
+  const previewUrl = getResumePreviewUrl(resume);
+  const downloadUrl = getResumeDownloadUrl(resume);
 
   const handleUpload = async (e) => {
     e.preventDefault();
@@ -112,7 +113,7 @@ export default function ResumeManager({ resume, onSaved }) {
           {resume && (
             <div className="flex flex-wrap items-center gap-2">
               <a
-                href={activeUrl}
+                href={previewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-200"
@@ -121,8 +122,8 @@ export default function ResumeManager({ resume, onSaved }) {
                 Open in Tab
               </a>
               <a
-                href={activeUrl}
-                download={resume.filename || 'Saurabh_Resume.pdf'}
+                href={downloadUrl}
+                download="Saurabh_Resume.pdf"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-200"
               >
                 <Download className="h-3.5 w-3.5" />
@@ -141,13 +142,36 @@ export default function ResumeManager({ resume, onSaved }) {
           )}
         </div>
 
-        {activeUrl && (
-          <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
-            <iframe
-              src={activeUrl}
-              title="Active Resume PDF Preview"
-              className="h-[520px] w-full"
-            />
+        {previewUrl && (
+          <div className="mt-6 space-y-2">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
+              <iframe
+                key={previewUrl}
+                src={previewUrl}
+                title="Active Resume PDF Preview"
+                className="h-[520px] w-full"
+              />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              If your mobile browser does not render embedded PDFs inline, use{' '}
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-400"
+              >
+                Open in Tab
+              </a>{' '}
+              or{' '}
+              <a
+                href={downloadUrl}
+                download="Saurabh_Resume.pdf"
+                className="font-semibold text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-400"
+              >
+                Download
+              </a>
+              .
+            </p>
           </div>
         )}
       </div>

@@ -3,6 +3,11 @@ import http from 'node:http';
 import { after, before, describe, it } from 'node:test';
 import { createApp } from '../app.js';
 import { hasValidImageSignature, hasValidPdfSignature } from '../middleware/uploadMiddleware.js';
+import Resume from '../models/Resume.js';
+import {
+  inferResourceTypeFromUrl,
+  resolveCloudinaryAssetMetadata,
+} from '../services/storageService.js';
 import { generateSlug, sanitizeSocialLinks, validateOptionalUrl } from '../utils/sanitize.js';
 import { signAdminToken, verifyAdminToken } from '../utils/token.js';
 
@@ -111,5 +116,111 @@ describe('Backend Security, Validation & API Guards', () => {
     });
     assert.equal(socials.github, 'https://github.com/saurabh');
     assert.equal(socials.linkedin, '');
+  });
+
+  it('normalizes Cloudinary raw vs image PDF metadata without corrupting publicId', () => {
+    const rawMeta = resolveCloudinaryAssetMetadata(
+      {
+        resource_type: 'raw',
+        public_id: 'saurabh-portfolio/resumes/Saurabh_Resume_abc123.pdf',
+        secure_url:
+          'https://res.cloudinary.com/demo/raw/upload/v1/saurabh-portfolio/resumes/Saurabh_Resume_abc123.pdf',
+      },
+      { fallbackResourceType: 'raw', expectedExt: '.pdf' }
+    );
+    assert.equal(rawMeta.resourceType, 'raw');
+    assert.equal(rawMeta.publicId, 'saurabh-portfolio/resumes/Saurabh_Resume_abc123.pdf');
+    assert.ok(rawMeta.url.endsWith('.pdf'));
+
+    const imageMeta = resolveCloudinaryAssetMetadata(
+      {
+        resource_type: 'image',
+        format: 'pdf',
+        public_id: 'saurabh-portfolio/resumes/xyz789',
+        secure_url:
+          'https://res.cloudinary.com/demo/image/upload/v1/saurabh-portfolio/resumes/xyz789.pdf',
+      },
+      { fallbackResourceType: 'image', expectedExt: '.pdf' }
+    );
+    assert.equal(imageMeta.resourceType, 'image');
+    assert.equal(imageMeta.publicId, 'saurabh-portfolio/resumes/xyz789');
+    assert.equal(
+      imageMeta.url,
+      'https://res.cloudinary.com/demo/image/upload/v1/saurabh-portfolio/resumes/xyz789.pdf'
+    );
+
+    assert.equal(
+      inferResourceTypeFromUrl('https://res.cloudinary.com/demo/image/upload/v1/a.pdf'),
+      'image'
+    );
+    assert.equal(
+      inferResourceTypeFromUrl('https://res.cloudinary.com/demo/raw/upload/v1/a'),
+      'raw'
+    );
+  });
+
+  it('serves PDF download and inline preview headers and rejects non-PDF responses', async () => {
+    const samplePdf = Buffer.from('%PDF-1.5\n%sample valid pdf bytes\n%%EOF');
+    let upstreamMode = 'pdf';
+
+    const mockUpstream = http.createServer((_req, res) => {
+      if (upstreamMode === 'pdf') {
+        // Simulate existing Cloudinary raw asset returning application/octet-stream without .pdf
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': 'attachment; filename="wwyfqb4ydwlb86yfu5le"',
+        });
+        res.end(samplePdf);
+      } else {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<html>Not a PDF</html>');
+      }
+    });
+
+    await new Promise((resolve) => mockUpstream.listen(0, '127.0.0.1', resolve));
+    const upstreamUrl = `http://127.0.0.1:${mockUpstream.address().port}/raw/upload/wwyfqb4ydwlb86yfu5le`;
+
+    const origFindOne = Resume.findOne;
+    Resume.findOne = () => ({
+      sort: () => ({
+        lean: async () => ({
+          _id: '507f1f77bcf86cd799439011',
+          filename: 'Saurabh_resume_DATA.pdf',
+          cloudinaryUrl: upstreamUrl,
+          publicId: 'saurabh-portfolio/resumes/wwyfqb4ydwlb86yfu5le',
+          resourceType: 'raw',
+        }),
+      }),
+    });
+
+    try {
+      const downloadRes = await fetch(`${baseUrl}/api/resume/download`);
+      assert.equal(downloadRes.status, 200);
+      assert.equal(downloadRes.headers.get('content-type'), 'application/pdf');
+      assert.equal(
+        downloadRes.headers.get('content-disposition'),
+        'attachment; filename="Saurabh_Resume.pdf"'
+      );
+      const downloadedBuf = Buffer.from(await downloadRes.arrayBuffer());
+      assert.deepEqual(downloadedBuf, samplePdf);
+
+      const previewRes = await fetch(`${baseUrl}/api/resume/preview`);
+      assert.equal(previewRes.status, 200);
+      assert.equal(previewRes.headers.get('content-type'), 'application/pdf');
+      assert.equal(
+        previewRes.headers.get('content-disposition'),
+        'inline; filename="Saurabh_Resume.pdf"'
+      );
+      assert.equal(previewRes.headers.get('x-frame-options'), null);
+      assert.ok(previewRes.headers.get('content-security-policy')?.includes('frame-ancestors'));
+
+      upstreamMode = 'html';
+      const badRes = await fetch(`${baseUrl}/api/resume/download`);
+      assert.equal(badRes.status, 502);
+      assert.notEqual(badRes.headers.get('content-type'), 'application/pdf');
+    } finally {
+      Resume.findOne = origFindOne;
+      await new Promise((resolve) => mockUpstream.close(resolve));
+    }
   });
 });

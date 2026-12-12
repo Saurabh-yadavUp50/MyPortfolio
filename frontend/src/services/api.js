@@ -46,6 +46,22 @@ export function getAssetUrl(url) {
   return url;
 }
 
+function buildResumeEndpointUrl(endpoint, resume) {
+  if (!resume?.cloudinaryUrl) return '';
+  const base = API_BASE_URL.replace(/\/+$/, '');
+  const version = resume.updatedAt || resume.uploadedAt || resume._id || '';
+  const query = version ? `?v=${encodeURIComponent(String(version))}` : '';
+  return `${base}/resume/${endpoint}${query}`;
+}
+
+export function getResumeDownloadUrl(resume) {
+  return buildResumeEndpointUrl('download', resume);
+}
+
+export function getResumePreviewUrl(resume) {
+  return buildResumeEndpointUrl('preview', resume);
+}
+
 export const authAPI = {
   login: (credentials) => api.post('/auth/login', credentials),
   logout: () => api.post('/auth/logout'),

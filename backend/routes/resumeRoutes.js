@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import {
   deleteResume,
+  downloadResume,
   getActiveResume,
+  previewResume,
   uploadResume,
 } from '../controllers/resumeController.js';
 import { requireAdmin } from '../middleware/authMiddleware.js';
@@ -10,6 +12,8 @@ import { uploadPdf, verifyPdfFileSignature } from '../middleware/uploadMiddlewar
 const router = Router();
 
 router.get('/', getActiveResume);
+router.get('/download', downloadResume);
+router.get('/preview', previewResume);
 router.post(
   '/',
   requireAdmin,

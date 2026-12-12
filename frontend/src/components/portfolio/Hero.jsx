@@ -7,7 +7,7 @@ import {
   User,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { getAssetUrl } from '../../services/api';
+import { getAssetUrl, getResumeDownloadUrl } from '../../services/api';
 import { isValidSafeHttpUrl } from '../../utils/iconMap';
 import { SOCIAL_ICON_ITEMS } from '../common/SocialIcons';
 
@@ -96,7 +96,7 @@ export default function Hero({ profile, resume, settings }) {
   );
 
   const profileImageUrl = getAssetUrl(profile?.profileImage?.url);
-  const resumeUrl = getAssetUrl(resume?.cloudinaryUrl);
+  const resumeUrl = getResumeDownloadUrl(resume);
   const hasResume = Boolean(resumeUrl);
 
   return (
@@ -163,9 +163,7 @@ export default function Hero({ profile, resume, settings }) {
             {hasResume ? (
               <a
                 href={resumeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                download={resume?.filename || 'Saurabh_Resume.pdf'}
+                download="Saurabh_Resume.pdf"
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-800 shadow-sm transition-all hover:border-indigo-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 sm:text-base dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:border-indigo-500/50 dark:hover:bg-slate-800"
               >
                 <Download className="h-4.5 w-4.5 text-indigo-600 dark:text-indigo-400" />
@@ -256,9 +254,7 @@ export default function Hero({ profile, resume, settings }) {
                 {hasResume ? (
                   <a
                     href={resumeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download={resume?.filename || 'Saurabh_Resume.pdf'}
+                    download="Saurabh_Resume.pdf"
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:from-indigo-500 hover:to-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
                   >
                     <Download className="h-3.5 w-3.5" />
