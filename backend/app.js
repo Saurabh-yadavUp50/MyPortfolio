@@ -61,6 +61,14 @@ export function createApp() {
     })
   );
 
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      message: 'Saurabh Portfolio API is running.',
+      health: '/api/health',
+    });
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({
       success: true,
