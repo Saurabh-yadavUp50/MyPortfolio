@@ -21,6 +21,14 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+export function hasStoredAuthToken() {
+  try {
+    return Boolean(sessionStorage.getItem(AUTH_TOKEN_KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function setStoredAuthToken(token) {
   try {
     if (token) {
@@ -46,6 +54,27 @@ export function getAssetUrl(url) {
   return url;
 }
 
+export function getOptimizedImageUrl(url, { width } = {}) {
+  const resolved = getAssetUrl(url);
+  if (!resolved) return '';
+
+  // Apply Cloudinary automatic format/quality optimization only on image delivery URLs
+  const marker = '/image/upload/';
+  if (
+    resolved.includes('res.cloudinary.com') &&
+    resolved.includes(marker) &&
+    !resolved.includes(`${marker}f_auto`)
+  ) {
+    const transforms = ['f_auto', 'q_auto'];
+    if (width) {
+      transforms.push(`w_${width}`, 'c_limit');
+    }
+    return resolved.replace(marker, `${marker}${transforms.join(',')}/`);
+  }
+
+  return resolved;
+}
+
 function buildResumeEndpointUrl(endpoint, resume) {
   if (!resume?.cloudinaryUrl) return '';
   const base = API_BASE_URL.replace(/\/+$/, '');
@@ -66,6 +95,10 @@ export const authAPI = {
   login: (credentials) => api.post('/auth/login', credentials),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
+};
+
+export const portfolioAPI = {
+  getAll: () => api.get('/portfolio'),
 };
 
 export const profileAPI = {

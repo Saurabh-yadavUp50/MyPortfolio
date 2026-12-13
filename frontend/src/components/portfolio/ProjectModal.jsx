@@ -1,6 +1,6 @@
 import { ExternalLink, FolderGit2, X } from 'lucide-react';
 import { useEffect } from 'react';
-import { getAssetUrl } from '../../services/api';
+import { getOptimizedImageUrl } from '../../services/api';
 import { isValidSafeHttpUrl } from '../../utils/iconMap';
 import { GitHubIcon } from '../common/SocialIcons';
 
@@ -16,7 +16,7 @@ export default function ProjectModal({ project, onClose }) {
 
   if (!project) return null;
 
-  const imageUrl = getAssetUrl(project.image?.url);
+  const imageUrl = getOptimizedImageUrl(project.image?.url, { width: 1000 });
   const hasGithub = isValidSafeHttpUrl(project.githubUrl);
   const hasLive = isValidSafeHttpUrl(project.liveUrl);
 
@@ -46,6 +46,7 @@ export default function ProjectModal({ project, onClose }) {
             <img
               src={imageUrl}
               alt={project.title}
+              decoding="async"
               className="max-h-72 w-full object-cover"
             />
           ) : (

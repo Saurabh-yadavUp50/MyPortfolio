@@ -1,11 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { authAPI, setStoredAuthToken } from '../services/api';
+import { authAPI, hasStoredAuthToken, setStoredAuthToken } from '../services/api';
 
 const AuthContext = createContext(null);
 
+function shouldAutoCheckSession() {
+  if (typeof window === 'undefined') return false;
+  return window.location.pathname.startsWith('/admin') || hasStoredAuthToken();
+}
+
 export function AuthProvider({ children }) {
   const [admin, setAdmin] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [checked, setChecked] = useState(false);
+  const [loading, setLoading] = useState(() => shouldAutoCheckSession());
 
   const checkSession = useCallback(async () => {
     setLoading(true);
@@ -15,12 +21,21 @@ export function AuthProvider({ children }) {
     } catch {
       setAdmin(null);
     } finally {
+      setChecked(true);
       setLoading(false);
     }
   }, []);
 
+  const ensureSession = useCallback(async () => {
+    if (!checked) {
+      await checkSession();
+    }
+  }, [checked, checkSession]);
+
   useEffect(() => {
-    checkSession();
+    if (shouldAutoCheckSession()) {
+      checkSession();
+    }
   }, [checkSession]);
 
   const login = async (email, password) => {
@@ -29,6 +44,7 @@ export function AuthProvider({ children }) {
       setStoredAuthToken(data.token);
     }
     setAdmin(data?.admin || null);
+    setChecked(true);
     return data;
   };
 
@@ -38,6 +54,7 @@ export function AuthProvider({ children }) {
     } finally {
       setStoredAuthToken(null);
       setAdmin(null);
+      setChecked(true);
     }
   };
 
@@ -47,9 +64,11 @@ export function AuthProvider({ children }) {
         admin,
         isAuthenticated: Boolean(admin),
         loading,
+        checked,
         login,
         logout,
         checkSession,
+        ensureSession,
       }}
     >
       {children}

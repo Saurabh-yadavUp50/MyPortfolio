@@ -10,6 +10,7 @@ import aboutRoutes from './routes/aboutRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import educationRoutes from './routes/educationRoutes.js';
 import messageRoutes from './routes/messageRoutes.js';
+import portfolioRoutes from './routes/portfolioRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
 import projectRoutes from './routes/projectRoutes.js';
 import resumeRoutes from './routes/resumeRoutes.js';
@@ -78,6 +79,7 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/portfolio', portfolioRoutes);
   app.use('/api/profile', profileRoutes);
   app.use('/api/about', aboutRoutes);
   app.use('/api/education', educationRoutes);

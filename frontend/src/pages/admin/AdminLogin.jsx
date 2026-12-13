@@ -1,13 +1,19 @@
 import { AlertCircle, ArrowLeft, Lock, Mail } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import Button from '../../components/common/Button';
 import ThemeToggle from '../../components/common/ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 
 export default function AdminLogin() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, checked, checkSession, login } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!checked) {
+      checkSession();
+    }
+  }, [checked, checkSession]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

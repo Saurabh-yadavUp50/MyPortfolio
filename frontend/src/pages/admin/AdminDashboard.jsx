@@ -11,6 +11,7 @@ import SettingsManager from '../../components/admin/SettingsManager';
 import SkillsManager from '../../components/admin/SkillsManager';
 import Loader from '../../components/common/Loader';
 import { useAuth } from '../../context/AuthContext';
+import { invalidatePortfolioCache } from '../../hooks/usePortfolioData';
 import AdminLayout from '../../layouts/AdminLayout';
 import {
   aboutAPI,
@@ -74,6 +75,7 @@ export default function AdminDashboard() {
         unreadCount: messagesRes.data?.unreadCount || 0,
         settings: settingsRes.data?.data || null,
       });
+      invalidatePortfolioCache();
     } finally {
       setLoading(false);
     }

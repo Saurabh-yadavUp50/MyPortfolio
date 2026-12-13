@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import { getSkillIconComponent } from '../../utils/iconMap';
 
 export default function Skills({ skills = [] }) {
@@ -17,11 +17,11 @@ export default function Skills({ skills = [] }) {
   return (
     <section id="skills" className="border-t border-slate-200/70 py-16 sm:py-20 dark:border-slate-800/70">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+        <m.div
+          initial={prefersReducedMotion ? false : { opacity: 0.85, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.45 }}
+          viewport={{ once: true, amount: 'some' }}
+          transition={{ duration: 0.3 }}
         >
           <span className="text-xs font-bold tracking-widest text-indigo-600 uppercase dark:text-indigo-400">
             Capabilities &amp; Tools
@@ -82,7 +82,7 @@ export default function Skills({ skills = [] }) {
               ))}
             </div>
           )}
-        </motion.div>
+        </m.div>
       </div>
     </section>
   );

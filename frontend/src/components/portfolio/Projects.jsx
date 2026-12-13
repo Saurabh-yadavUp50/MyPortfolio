@@ -1,12 +1,12 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, ExternalLink, FolderGit2, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { getAssetUrl } from '../../services/api';
+import { getOptimizedImageUrl } from '../../services/api';
 import { isValidSafeHttpUrl } from '../../utils/iconMap';
 import { GitHubIcon } from '../common/SocialIcons';
 import ProjectModal from './ProjectModal';
 
-export default function Projects({ projects = [] }) {
+export default function Projects({ projects = [], isSyncing = false }) {
   const prefersReducedMotion = useReducedMotion();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeProject, setActiveProject] = useState(null);
@@ -35,11 +35,11 @@ export default function Projects({ projects = [] }) {
   return (
     <section id="projects" className="border-t border-slate-200/70 py-16 sm:py-20 dark:border-slate-800/70">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+        <m.div
+          initial={prefersReducedMotion ? false : { opacity: 0.85, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.45 }}
+          viewport={{ once: true, amount: 'some' }}
+          transition={{ duration: 0.3 }}
         >
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
@@ -80,23 +80,38 @@ export default function Projects({ projects = [] }) {
           </div>
 
           {filtered.length === 0 ? (
-            <p className="mt-8 text-sm text-slate-500 dark:text-slate-400">
-              No projects in this category yet. Add projects from the Admin Dashboard.
-            </p>
+            isSyncing ? (
+              <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-72 animate-pulse rounded-2xl border border-slate-200/80 bg-white/70 p-5 dark:border-slate-800 dark:bg-slate-900/60"
+                  >
+                    <div className="aspect-video w-full rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+                    <div className="mt-4 h-4 w-2/3 rounded bg-slate-200/70 dark:bg-slate-800" />
+                    <div className="mt-2 h-3 w-full rounded bg-slate-200/50 dark:bg-slate-800/70" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-8 text-sm text-slate-500 dark:text-slate-400">
+                No projects in this category yet. Add projects from the Admin Dashboard.
+              </p>
+            )
           ) : (
             <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((project, idx) => {
-                const imageUrl = getAssetUrl(project.image?.url);
+                const imageUrl = getOptimizedImageUrl(project.image?.url, { width: 800 });
                 const hasGithub = isValidSafeHttpUrl(project.githubUrl);
                 const hasLive = isValidSafeHttpUrl(project.liveUrl);
 
                 return (
-                  <motion.article
+                  <m.article
                     key={project._id || project.slug || idx}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+                    initial={prefersReducedMotion ? false : { opacity: 0.85, y: 12 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.15 }}
-                    transition={{ duration: 0.35, delay: idx * 0.05 }}
+                    viewport={{ once: true, amount: 'some' }}
+                    transition={{ duration: 0.28, delay: Math.min(idx * 0.03, 0.12) }}
                     className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300/80 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900/75 dark:hover:border-indigo-500/40"
                   >
                     <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-indigo-50 via-slate-100 to-blue-50 dark:from-slate-800 dark:via-slate-800 dark:to-indigo-950/60">
@@ -104,6 +119,8 @@ export default function Projects({ projects = [] }) {
                         <img
                           src={imageUrl}
                           alt={project.title}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
                       ) : (
@@ -191,12 +208,12 @@ export default function Projects({ projects = [] }) {
                         </div>
                       </div>
                     </div>
-                  </motion.article>
+                  </m.article>
                 );
               })}
             </div>
           )}
-        </motion.div>
+        </m.div>
       </div>
 
       <ProjectModal project={activeProject} onClose={() => setActiveProject(null)} />

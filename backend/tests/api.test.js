@@ -3,7 +3,13 @@ import http from 'node:http';
 import { after, before, describe, it } from 'node:test';
 import { createApp } from '../app.js';
 import { hasValidImageSignature, hasValidPdfSignature } from '../middleware/uploadMiddleware.js';
+import About from '../models/About.js';
+import Education from '../models/Education.js';
+import Profile from '../models/Profile.js';
+import Project from '../models/Project.js';
 import Resume from '../models/Resume.js';
+import Settings from '../models/Settings.js';
+import Skill from '../models/Skill.js';
 import {
   inferResourceTypeFromUrl,
   resolveCloudinaryAssetMetadata,
@@ -221,6 +227,47 @@ describe('Backend Security, Validation & API Guards', () => {
     } finally {
       Resume.findOne = origFindOne;
       await new Promise((resolve) => mockUpstream.close(resolve));
+    }
+  });
+
+  it('GET /api/portfolio returns aggregated portfolio sections in one request', async () => {
+    const orig = {
+      profile: Profile.findOne,
+      about: About.findOne,
+      education: Education.find,
+      skills: Skill.find,
+      projects: Project.find,
+      resume: Resume.findOne,
+      settings: Settings.findOne,
+    };
+
+    Profile.findOne = () => ({ lean: async () => ({ name: 'Saurabh' }) });
+    About.findOne = () => ({ lean: async () => ({ heading: 'About' }) });
+    Education.find = () => ({ sort: () => ({ lean: async () => [{ degree: 'BCA' }] }) });
+    Skill.find = () => ({ sort: () => ({ lean: async () => [{ name: 'SQL' }] }) });
+    Project.find = () => ({ sort: () => ({ limit: () => ({ lean: async () => [] }) }) });
+    Resume.findOne = () => ({ sort: () => ({ lean: async () => null }) });
+    Settings.findOne = () => ({ lean: async () => ({ footerText: 'Footer' }) });
+
+    try {
+      const res = await fetch(`${baseUrl}/api/portfolio`);
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.success, true);
+      assert.equal(body.data.profile.name, 'Saurabh');
+      assert.equal(body.data.about.heading, 'About');
+      assert.equal(body.data.education.length, 1);
+      assert.equal(body.data.skills.length, 1);
+      assert.deepEqual(body.data.projects, []);
+      assert.equal(body.data.settings.footerText, 'Footer');
+    } finally {
+      Profile.findOne = orig.profile;
+      About.findOne = orig.about;
+      Education.find = orig.education;
+      Skill.find = orig.skills;
+      Project.find = orig.projects;
+      Resume.findOne = orig.resume;
+      Settings.findOne = orig.settings;
     }
   });
 });

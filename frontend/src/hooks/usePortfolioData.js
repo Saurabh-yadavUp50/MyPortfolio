@@ -3,6 +3,7 @@ import { defaultPortfolioData } from '../data/defaultPortfolio';
 import {
   aboutAPI,
   educationAPI,
+  portfolioAPI,
   profileAPI,
   projectsAPI,
   resumeAPI,
@@ -10,96 +11,144 @@ import {
   skillsAPI,
 } from '../services/api';
 
+const PORTFOLIO_CACHE_KEY = 'saurabh-portfolio-cache-v1';
+
+function readCachedPortfolio() {
+  try {
+    const raw = localStorage.getItem(PORTFOLIO_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && parsed.profile) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage read/parse errors
+  }
+  return null;
+}
+
+function writeCachedPortfolio(payload) {
+  try {
+    localStorage.setItem(PORTFOLIO_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function invalidatePortfolioCache() {
+  try {
+    localStorage.removeItem(PORTFOLIO_CACHE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function normalizePortfolioPayload({
+  profile = null,
+  about = null,
+  education = [],
+  skills = [],
+  projects = [],
+  resume = null,
+  settings = null,
+}) {
+  const eduList = Array.isArray(education) ? education : [];
+  const skillsList = Array.isArray(skills) ? skills : [];
+  const projectsList = Array.isArray(projects) ? projects : [];
+
+  const isEmptyDb =
+    !profile &&
+    eduList.length === 0 &&
+    skillsList.length === 0 &&
+    projectsList.length === 0;
+
+  return {
+    isEmptyDb,
+    portfolio: {
+      profile: profile || defaultPortfolioData.profile,
+      about: about || defaultPortfolioData.about,
+      education: eduList.length > 0 || !isEmptyDb ? eduList : defaultPortfolioData.education,
+      skills: skillsList.length > 0 || !isEmptyDb ? skillsList : defaultPortfolioData.skills,
+      projects: projectsList.length > 0 || !isEmptyDb ? projectsList : defaultPortfolioData.projects,
+      resume: resume || null,
+      settings: settings || defaultPortfolioData.settings,
+    },
+  };
+}
+
+async function fetchPortfolioFallback() {
+  const results = await Promise.allSettled([
+    profileAPI.get(),
+    aboutAPI.get(),
+    educationAPI.getAll(),
+    skillsAPI.getAll(),
+    projectsAPI.getAll(),
+    resumeAPI.get(),
+    settingsAPI.get(),
+  ]);
+
+  const anySucceeded = results.some((r) => r.status === 'fulfilled');
+  if (!anySucceeded) {
+    throw new Error('Failed to fetch portfolio data.');
+  }
+
+  const [
+    profileRes,
+    aboutRes,
+    educationRes,
+    skillsRes,
+    projectsRes,
+    resumeRes,
+    settingsRes,
+  ] = results;
+
+  return {
+    profile: profileRes.status === 'fulfilled' ? profileRes.value.data?.data || null : null,
+    about: aboutRes.status === 'fulfilled' ? aboutRes.value.data?.data || null : null,
+    education: educationRes.status === 'fulfilled' ? educationRes.value.data?.data || [] : [],
+    skills: skillsRes.status === 'fulfilled' ? skillsRes.value.data?.data || [] : [],
+    projects: projectsRes.status === 'fulfilled' ? projectsRes.value.data?.data || [] : [],
+    resume: resumeRes.status === 'fulfilled' ? resumeRes.value.data?.data || null : null,
+    settings: settingsRes.status === 'fulfilled' ? settingsRes.value.data?.data || null : null,
+  };
+}
+
 export function usePortfolioData() {
-  const [data, setData] = useState(defaultPortfolioData);
-  const [loading, setLoading] = useState(true);
-  const [usingPlaceholder, setUsingPlaceholder] = useState(false);
+  const [initialCache] = useState(() => readCachedPortfolio());
+  const [data, setData] = useState(() => initialCache || defaultPortfolioData);
+  const [hasCachedData, setHasCachedData] = useState(() => Boolean(initialCache));
+  const [loading, setLoading] = useState(() => !initialCache);
+  const [usingPlaceholder, setUsingPlaceholder] = useState(() => !initialCache);
+  const [error, setError] = useState(null);
 
   const loadPortfolio = useCallback(async () => {
-    setLoading(true);
     try {
-      const results = await Promise.allSettled([
-        profileAPI.get(),
-        aboutAPI.get(),
-        educationAPI.getAll(),
-        skillsAPI.getAll(),
-        projectsAPI.getAll(),
-        resumeAPI.get(),
-        settingsAPI.get(),
-      ]);
-
-      const [
-        profileRes,
-        aboutRes,
-        educationRes,
-        skillsRes,
-        projectsRes,
-        resumeRes,
-        settingsRes,
-      ] = results;
-
-      const anySucceeded = results.some((r) => r.status === 'fulfilled');
-      if (!anySucceeded) {
-        setUsingPlaceholder(true);
-        setData(defaultPortfolioData);
-        return;
+      let rawPayload;
+      try {
+        const res = await portfolioAPI.getAll();
+        rawPayload = res.data?.data;
+      } catch (bundleErr) {
+        if (bundleErr?.response?.status === 404) {
+          rawPayload = await fetchPortfolioFallback();
+        } else {
+          throw bundleErr;
+        }
       }
 
-      const profileVal =
-        profileRes.status === 'fulfilled' && profileRes.value.data?.data
-          ? profileRes.value.data.data
-          : defaultPortfolioData.profile;
+      if (!rawPayload) {
+        throw new Error('Empty portfolio response.');
+      }
 
-      const aboutVal =
-        aboutRes.status === 'fulfilled' && aboutRes.value.data?.data
-          ? aboutRes.value.data.data
-          : defaultPortfolioData.about;
-
-      const educationVal =
-        educationRes.status === 'fulfilled' && Array.isArray(educationRes.value.data?.data)
-          ? educationRes.value.data.data
-          : defaultPortfolioData.education;
-
-      const skillsVal =
-        skillsRes.status === 'fulfilled' && Array.isArray(skillsRes.value.data?.data)
-          ? skillsRes.value.data.data
-          : defaultPortfolioData.skills;
-
-      const projectsVal =
-        projectsRes.status === 'fulfilled' && Array.isArray(projectsRes.value.data?.data)
-          ? projectsRes.value.data.data
-          : defaultPortfolioData.projects;
-
-      const resumeVal =
-        resumeRes.status === 'fulfilled'
-          ? resumeRes.value.data?.data || null
-          : null;
-
-      const settingsVal =
-        settingsRes.status === 'fulfilled' && settingsRes.value.data?.data
-          ? settingsRes.value.data.data
-          : defaultPortfolioData.settings;
-
-      const isEmptyDb =
-        profileRes.status === 'fulfilled' &&
-        !profileRes.value.data?.data &&
-        educationVal.length === 0 &&
-        skillsVal.length === 0 &&
-        projectsVal.length === 0;
-
+      const { isEmptyDb, portfolio } = normalizePortfolioPayload(rawPayload);
+      setData(portfolio);
       setUsingPlaceholder(isEmptyDb);
-      setData({
-        profile: profileVal,
-        about: aboutVal,
-        education: educationVal.length > 0 || !isEmptyDb ? educationVal : defaultPortfolioData.education,
-        skills: skillsVal.length > 0 || !isEmptyDb ? skillsVal : defaultPortfolioData.skills,
-        projects: projectsVal.length > 0 || !isEmptyDb ? projectsVal : defaultPortfolioData.projects,
-        resume: resumeVal,
-        settings: settingsVal,
-      });
-    } catch {
-      setUsingPlaceholder(true);
-      setData(defaultPortfolioData);
+      setHasCachedData(true);
+      setError(null);
+      if (!isEmptyDb) {
+        writeCachedPortfolio(portfolio);
+      }
+    } catch (err) {
+      setError(err?.message || 'Unable to sync latest portfolio data.');
     } finally {
       setLoading(false);
     }
@@ -109,5 +158,5 @@ export function usePortfolioData() {
     loadPortfolio();
   }, [loadPortfolio]);
 
-  return { data, loading, usingPlaceholder, refresh: loadPortfolio };
+  return { data, loading, hasCachedData, usingPlaceholder, error, refresh: loadPortfolio };
 }

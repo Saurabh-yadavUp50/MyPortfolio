@@ -1,6 +1,6 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import { Calendar, GraduationCap } from 'lucide-react';
-import { getAssetUrl } from '../../services/api';
+import { getOptimizedImageUrl } from '../../services/api';
 
 export default function Education({ education = [] }) {
   const prefersReducedMotion = useReducedMotion();
@@ -9,11 +9,11 @@ export default function Education({ education = [] }) {
   return (
     <section id="education" className="border-t border-slate-200/70 py-16 sm:py-20 dark:border-slate-800/70">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+        <m.div
+          initial={prefersReducedMotion ? false : { opacity: 0.85, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.45 }}
+          viewport={{ once: true, amount: 'some' }}
+          transition={{ duration: 0.3 }}
         >
           <span className="text-xs font-bold tracking-widest text-indigo-600 uppercase dark:text-indigo-400">
             Academic Background
@@ -29,14 +29,14 @@ export default function Education({ education = [] }) {
           ) : (
             <div className="relative mt-10 space-y-6 before:absolute before:top-2 before:bottom-2 before:left-5 before:hidden before:w-0.5 before:bg-slate-200 sm:before:block dark:before:bg-slate-800">
               {sorted.map((item, idx) => {
-                const logoUrl = getAssetUrl(item.logo);
+                const logoUrl = getOptimizedImageUrl(item.logo, { width: 128 });
                 return (
-                  <motion.article
+                  <m.article
                     key={item._id || idx}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+                    initial={prefersReducedMotion ? false : { opacity: 0.85, y: 10 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.2 }}
-                    transition={{ duration: 0.35, delay: idx * 0.06 }}
+                    viewport={{ once: true, amount: 'some' }}
+                    transition={{ duration: 0.28, delay: Math.min(idx * 0.04, 0.12) }}
                     className="relative sm:pl-14"
                   >
                     <div className="hidden sm:flex absolute top-6 left-0 h-10 w-10 items-center justify-center rounded-full border-2 border-indigo-500/30 bg-white text-indigo-600 shadow-sm dark:bg-slate-900 dark:text-indigo-400">
@@ -50,6 +50,8 @@ export default function Education({ education = [] }) {
                             <img
                               src={logoUrl}
                               alt={`${item.institution} logo`}
+                              loading="lazy"
+                              decoding="async"
                               className="h-12 w-12 shrink-0 rounded-xl border border-slate-200 object-contain p-1 dark:border-slate-700"
                             />
                           )}
@@ -87,12 +89,12 @@ export default function Education({ education = [] }) {
                         </p>
                       )}
                     </div>
-                  </motion.article>
+                  </m.article>
                 );
               })}
             </div>
           )}
-        </motion.div>
+        </m.div>
       </div>
     </section>
   );

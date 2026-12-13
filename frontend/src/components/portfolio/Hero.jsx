@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import {
   Download,
   FileText,
@@ -7,11 +7,11 @@ import {
   User,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { getAssetUrl, getResumeDownloadUrl } from '../../services/api';
+import { getOptimizedImageUrl, getResumeDownloadUrl } from '../../services/api';
 import { isValidSafeHttpUrl } from '../../utils/iconMap';
 import { SOCIAL_ICON_ITEMS } from '../common/SocialIcons';
 
-export default function Hero({ profile, resume, settings }) {
+export default function Hero({ profile, resume, settings, isSyncing = false }) {
   const prefersReducedMotion = useReducedMotion();
   const roles = useMemo(() => {
     const list = profile?.animatedRoles?.filter(Boolean);
@@ -95,7 +95,7 @@ export default function Hero({ profile, resume, settings }) {
     isValidSafeHttpUrl(mergedSocials[key])
   );
 
-  const profileImageUrl = getAssetUrl(profile?.profileImage?.url);
+  const profileImageUrl = getOptimizedImageUrl(profile?.profileImage?.url, { width: 640 });
   const resumeUrl = getResumeDownloadUrl(resume);
   const hasResume = Boolean(resumeUrl);
 
@@ -111,10 +111,10 @@ export default function Hero({ profile, resume, settings }) {
 
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
         {/* Left Column: Text, Animated Role, CTAs & Socials */}
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45 }}
+        <m.div
+          initial={prefersReducedMotion ? false : { y: 10 }}
+          animate={{ y: 0 }}
+          transition={{ duration: 0.3 }}
           className="lg:col-span-7"
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50/80 px-3.5 py-1.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
@@ -169,6 +169,14 @@ export default function Hero({ profile, resume, settings }) {
                 <Download className="h-4.5 w-4.5 text-indigo-600 dark:text-indigo-400" />
                 Download Resume
               </a>
+            ) : isSyncing ? (
+              <span
+                aria-busy="true"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-5 py-3 text-sm font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400"
+              >
+                <FileText className="h-4.5 w-4.5 animate-pulse" />
+                Loading Resume...
+              </span>
             ) : (
               <span
                 aria-disabled="true"
@@ -202,13 +210,13 @@ export default function Hero({ profile, resume, settings }) {
               ))}
             </div>
           )}
-        </motion.div>
+        </m.div>
 
         {/* Right Column: Profile Photo + Prominent Download Resume Card */}
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5, delay: 0.08 }}
+        <m.div
+          initial={prefersReducedMotion ? false : { y: 10 }}
+          animate={{ y: 0 }}
+          transition={{ duration: 0.35 }}
           className="flex flex-col items-center lg:col-span-5"
         >
           <div className="relative w-full max-w-xs sm:max-w-sm">
@@ -223,8 +231,16 @@ export default function Hero({ profile, resume, settings }) {
                   <img
                     src={profileImageUrl}
                     alt={`${profile?.name || 'Saurabh'} profile portrait`}
+                    width={400}
+                    height={400}
+                    fetchPriority="high"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
+                ) : isSyncing ? (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-500/10 via-slate-800/40 to-blue-500/10 animate-pulse">
+                    <User className="h-14 w-14 text-indigo-400/50" />
+                  </div>
                 ) : (
                   <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
                     <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600/15 to-blue-600/20 text-indigo-600 ring-2 ring-indigo-500/20 dark:text-indigo-300">
@@ -247,7 +263,11 @@ export default function Hero({ profile, resume, settings }) {
                     Curriculum Vitae
                   </p>
                   <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-                    {hasResume ? resume.filename || 'Resume.pdf' : 'No PDF uploaded yet'}
+                    {hasResume
+                      ? resume.filename || 'Resume.pdf'
+                      : isSyncing
+                        ? 'Checking resume...'
+                        : 'No PDF uploaded yet'}
                   </p>
                 </div>
 
@@ -268,7 +288,7 @@ export default function Hero({ profile, resume, settings }) {
               </div>
             </div>
           </div>
-        </motion.div>
+        </m.div>
       </div>
     </section>
   );
